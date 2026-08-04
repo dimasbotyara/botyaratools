@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="{{ current_user.theme if current_user.is_authenticated else 'dark' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}botyaratools{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">🔧</span>
+                <span class="logo-text">botyaratools</span>
+            </div>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="{{ url_for('downloader_page') }}" class="nav-item {% if request.endpoint == 'downloader_page' %}active{% endif %}">
+                <span class="nav-icon">📹</span>
+                <span class="nav-text">Скачиватель</span>
+            </a>
+            <a href="{{ url_for('compressor_page') }}" class="nav-item {% if request.endpoint == 'compressor_page' %}active{% endif %}">
+                <span class="nav-icon">🗜️</span>
+                <span class="nav-text">Компрессор</span>
+            </a>
+            <a href="{{ url_for('music_page') }}" class="nav-item {% if request.endpoint == 'music_page' %}active{% endif %}">
+                <span class="nav-icon">🎵</span>
+                <span class="nav-text">Музыка</span>
+            </a>
+            <a href="{{ url_for('tools_page') }}" class="nav-item {% if request.endpoint == 'tools_page' %}active{% endif %}">
+                <span class="nav-icon">🛠️</span>
+                <span class="nav-text">Инструменты</span>
+            </a>
+            <a href="{{ url_for('history_page') }}" class="nav-item {% if request.endpoint == 'history_page' %}active{% endif %}">
+                <span class="nav-icon">📋</span>
+                <span class="nav-text">История</span>
+            </a>
+            <a href="{{ url_for('settings_page') }}" class="nav-item {% if request.endpoint == 'settings_page' %}active{% endif %}">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-text">Настройки</span>
+            </a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <span class="user-icon">👤</span>
+                <span class="user-name">{{ current_user.username }}</span>
+            </div>
+            <a href="{{ url_for('auth.logout') }}" class="nav-item logout-btn">
+                <span class="nav-icon">🚪</span>
+                <span class="nav-text">Выйти</span>
+            </a>
+        </div>
+    </aside>
+
+    <header class="mobile-header">
+        <button class="hamburger" onclick="toggleSidebar()">
+            <span></span><span></span><span></span>
+        </button>
+        <span class="mobile-title">🔧 botyaratools</span>
+    </header>
+
+    <!-- ГЛОБАЛЬНЫЕ ТОСТЫ — видны на ЛЮБОЙ странице -->
+    <div id="globalToasts" class="global-toasts"></div>
+
+    <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+                {{ message }}
+                <button class="flash-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+    {% else %}
+    <main class="auth-main">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+                {{ message }}
+                <button class="flash-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% block auth_content %}{% endblock %}
+    </main>
+    {% endif %}
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

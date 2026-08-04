@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Скачиватель — botyaratools{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📹 Скачиватель видео</h1>
+    <p class="page-desc">Вставьте ссылку на видео с YouTube, TikTok, VK и других платформ</p>
+</div>
+
+<div class="card">
+    <div class="input-group">
+        <input type="url" id="videoUrl" placeholder="https://youtube.com/watch?v=..." 
+               class="input-main" autocomplete="url">
+        <select id="videoPreset" class="select-preset" onchange="onDownloadPresetChange()">
+            <optgroup label="🎬 Видео + Аудио">
+                <option value="best">🏆 Лучшее возможное качество</option>
+                <option value="4k">📺 4K (2160p)</option>
+                <option value="2k">🖥️ 2K (1440p)</option>
+                <option value="1080p" selected>🎬 1080p Full HD</option>
+                <option value="720p">📱 720p HD</option>
+                <option value="480p">📹 480p SD</option>
+                <option value="360p">📷 360p</option>
+                <option value="240p">🔍 240p</option>
+                <option value="144p">🐜 144p</option>
+                <option value="worst">🐌 Худшее качество</option>
+            </optgroup>
+            <optgroup label="🎵 Только аудио">
+                <option value="audio_best">🎧 Лучшее аудио (M4A/WebM)</option>
+                <option value="audio_mp3_320">🎵 MP3 320kbps</option>
+                <option value="audio_mp3_192">🎵 MP3 192kbps</option>
+                <option value="audio_mp3_128">🎵 MP3 128kbps</option>
+                <option value="audio_wav">📀 WAV (без сжатия)</option>
+                <option value="audio_flac">💿 FLAC (lossless)</option>
+                <option value="audio_opus">🔊 Opus</option>
+            </optgroup>
+            <optgroup label="📱 Для устройств">
+                <option value="mobile_save">📱 Экономия трафика (360p + низкий звук)</option>
+                <option value="mobile_hd">📱 Мобильный HD (720p)</option>
+                <option value="tv_4k">📺 Для ТВ (4K + лучший звук)</option>
+            </optgroup>
+            <optgroup label="🖼️ Другое">
+                <option value="thumbnail">🖼️ Только обложка</option>
+                <option value="subs_only">📝 Только субтитры</option>
+            </optgroup>
+        </select>
+        <button id="downloadBtn" class="btn btn-primary" onclick="startDownload()">
+            ⬇️ Скачать
+        </button>
+    </div>
+
+    <!-- Доп. опции -->
+    <div id="downloadExtraOptions" class="extra-options" style="margin-top: 12px;">
+        <label class="checkbox-label">
+            <input type="checkbox" id="embedSubs" value="1">
+            <span>📝 Встроить субтитры (если есть)</span>
+        </label>
+        <label class="checkbox-label">
+            <input type="checkbox" id="embedThumb" value="1" checked>
+            <span>🖼️ Встроить обложку</span>
+        </label>
+    </div>
+</div>
+
+<div id="tasksContainer" class="tasks-container"></div>
+
+<div class="card info-card">
+    <h3>ℹ️ Информация</h3>
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="info-label">Макс. длительность</span>
+            <span class="info-value">10 часов</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Макс. размер</span>
+            <span class="info-value">5 ГБ</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Файлы хранятся</span>
+            <span class="info-value">10 минут</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Поддерживаемые сайты</span>
+            <span class="info-value">YouTube, VK, TikTok, Twitter, Instagram, Reddit, Twitch и 1000+ других</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Аудио форматы</span>
+            <span class="info-value">MP3, FLAC, WAV, Opus, M4A</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Видео форматы</span>
+            <span class="info-value">MP4, MKV, WebM</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PAGE_TYPE = 'downloader';
+
+function onDownloadPresetChange() {
+    const preset = document.getElementById('videoPreset').value;
+    const subsCheck = document.getElementById('embedSubs');
+    const thumbCheck = document.getElementById('embedThumb');
+    
+    // Для аудио пресетов скрываем субтитры
+    const isAudio = preset.startsWith('audio_');
+    if (subsCheck) {
+        subsCheck.closest('.checkbox-label').style.display = isAudio ? 'none' : '';
+    }
+}
+</script>
+{% endblock %}

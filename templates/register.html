@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — botyaratools{% endblock %}
+
+{% block auth_content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-logo">🔧</div>
+        <h1>botyaratools</h1>
+        <p class="auth-subtitle">Создайте аккаунт</p>
+        
+        <form method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="username">Никнейм</label>
+                <input type="text" id="username" name="username" required 
+                       placeholder="3-30 символов" autocomplete="username" autofocus
+                       minlength="3" maxlength="30">
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="Минимум 4 символа" autocomplete="new-password"
+                       minlength="4">
+            </div>
+            <div class="form-group">
+                <label for="password2">Повторите пароль</label>
+                <input type="password" id="password2" name="password2" required 
+                       placeholder="Ещё раз" autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Зарегистрироваться</button>
+        </form>
+        
+        <p class="auth-switch">
+            Уже есть аккаунт? <a href="{{ url_for('auth.login') }}">Войти</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

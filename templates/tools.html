@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Инструменты — botyaratools{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🛠️ Инструменты</h1>
+    <p class="page-desc">Обрезка, извлечение аудио, конвертация и анализ видео</p>
+</div>
+
+<!-- ===== Инфо о видео ===== -->
+<div class="card">
+    <h3>📊 Информация о видео по ссылке</h3>
+    <p class="card-desc">Узнайте доступные форматы, размеры и качество перед скачиванием</p>
+    <div class="input-group">
+        <input type="url" id="infoUrl" placeholder="https://youtube.com/watch?v=..." 
+               class="input-main" autocomplete="url">
+        <button class="btn btn-primary" onclick="getVideoInfo()">
+            🔍 Анализ
+        </button>
+    </div>
+    <div id="videoInfoResult" style="display: none;"></div>
+</div>
+
+<!-- ===== Обрезка видео по ссылке ===== -->
+<div class="card">
+    <h3>✂️ Обрезка видео по ссылке</h3>
+    <p class="card-desc">Скачать только нужный фрагмент видео (по времени)</p>
+    <div class="input-group">
+        <input type="url" id="trimUrl" placeholder="https://youtube.com/watch?v=..." 
+               class="input-main" autocomplete="url">
+    </div>
+    <div class="form-row" style="margin-top: 12px;">
+        <div class="form-group form-half">
+            <label>Начало (ЧЧ:ММ:СС или секунды)</label>
+            <input type="text" id="trimStart" class="input-main" placeholder="0:00 или 80">
+        </div>
+        <div class="form-group form-half">
+            <label>Конец (ЧЧ:ММ:СС или секунды)</label>
+            <input type="text" id="trimEnd" class="input-main" placeholder="2:30 или 150">
+        </div>
+    </div>
+    <div class="form-group">
+        <label>Качество</label>
+        <select id="trimPreset" class="select-preset">
+            <option value="best">🏆 Лучшее</option>
+            <option value="1080p" selected>🎬 1080p</option>
+            <option value="720p">📱 720p</option>
+            <option value="480p">📹 480p</option>
+        </select>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="startTrim()">
+        ✂️ Обрезать и скачать
+    </button>
+</div>
+
+<!-- ===== Извлечь аудио из файла ===== -->
+<div class="card">
+    <h3>🎵 Извлечь аудио из видеофайла</h3>
+    <p class="card-desc">Загрузите видео — получите аудиодорожку в нужном формате</p>
+    <div class="upload-zone" id="audioExtractZone" onclick="document.getElementById('audioExtractInput').click()">
+        <div class="upload-icon">🎵</div>
+        <p class="upload-text">Перетащите видео или кликните</p>
+        <p class="upload-hint">MP4, MKV, AVI, MOV, WebM</p>
+        <input type="file" id="audioExtractInput" accept="video/*,.mkv,.avi,.wmv,.flv,.webm,.mov" hidden>
+    </div>
+    <div id="audioExtractFileInfo" class="file-info" style="display: none;"></div>
+    <div class="form-row">
+        <div class="form-group form-half">
+            <label>Формат аудио</label>
+            <select id="audioExtractFormat" class="select-preset">
+                <option value="mp3" selected>MP3</option>
+                <option value="flac">FLAC</option>
+                <option value="wav">WAV</option>
+                <option value="aac">AAC</option>
+                <option value="opus">Opus</option>
+                <option value="ogg">OGG</option>
+            </select>
+        </div>
+        <div class="form-group form-half">
+            <label>Качество (для MP3)</label>
+            <select id="audioExtractQuality" class="select-preset">
+                <option value="320" selected>320 kbps</option>
+                <option value="256">256 kbps</option>
+                <option value="192">192 kbps</option>
+                <option value="128">128 kbps</option>
+            </select>
+        </div>
+    </div>
+    <button id="audioExtractBtn" class="btn btn-primary btn-full" onclick="startAudioExtract()" disabled>
+        🎵 Извлечь аудио
+    </button>
+</div>
+
+<!-- ===== Конвертер аудио ===== -->
+<div class="card">
+    <h3>🔄 Конвертер аудио</h3>
+    <p class="card-desc">Конвертируйте аудиофайлы между форматами</p>
+    <div class="upload-zone" id="audioConvertZone" onclick="document.getElementById('audioConvertInput').click()">
+        <div class="upload-icon">🔄</div>
+        <p class="upload-text">Перетащите аудиофайл или кликните</p>
+        <p class="upload-hint">MP3, WAV, FLAC, OGG, AAC, M4A, WMA, OPUS</p>
+        <input type="file" id="audioConvertInput" accept="audio/*,.mp3,.wav,.flac,.ogg,.aac,.m4a,.wma,.opus" hidden>
+    </div>
+    <div id="audioConvertFileInfo" class="file-info" style="display: none;"></div>
+    <div class="form-row">
+        <div class="form-group form-half">
+            <label>Выходной формат</label>
+            <select id="audioConvertFormat" class="select-preset">
+                <option value="mp3" selected>MP3</option>
+                <option value="flac">FLAC</option>
+                <option value="wav">WAV</option>
+                <option value="aac">AAC</option>
+                <option value="opus">Opus</option>
+                <option value="ogg">OGG Vorbis</option>
+            </select>
+        </div>
+        <div class="form-group form-half">
+            <label>Битрейт</label>
+            <select id="audioConvertBitrate" class="select-preset">
+                <option value="320">320 kbps</option>
+                <option value="256">256 kbps</option>
+                <option value="192" selected>192 kbps</option>
+                <option value="128">128 kbps</option>
+                <option value="96">96 kbps</option>
+            </select>
+        </div>
+    </div>
+    <button id="audioConvertBtn" class="btn btn-primary btn-full" onclick="startAudioConvert()" disabled>
+        🔄 Конвертировать
+    </button>
+</div>
+
+<div id="tasksContainer" class="tasks-container"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PAGE_TYPE = 'tools';
+</script>
+{% endblock %}

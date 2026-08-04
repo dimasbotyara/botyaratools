@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Вход — botyaratools{% endblock %}
+
+{% block auth_content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-logo">🔧</div>
+        <h1>botyaratools</h1>
+        <p class="auth-subtitle">Войдите в аккаунт</p>
+        
+        <form method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="username">Никнейм</label>
+                <input type="text" id="username" name="username" required 
+                       placeholder="Ваш ник" autocomplete="username" autofocus>
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="Пароль" autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Войти</button>
+        </form>
+        
+        <p class="auth-switch">
+            Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

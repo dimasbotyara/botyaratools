@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Компрессор — botyaratools{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🗜️ Компрессор видео</h1>
+    <p class="page-desc">Сожмите видео для мессенджеров, соцсетей или конвертируйте формат</p>
+</div>
+
+<div class="card">
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">📁</div>
+        <p class="upload-text">Перетащите видео сюда или кликните для выбора</p>
+        <p class="upload-hint">MP4, MKV, AVI, MOV, WebM и другие (до 5 ГБ)</p>
+        <input type="file" id="fileInput" accept="video/*,.mkv,.avi,.wmv,.flv,.webm,.mov,.mpg,.mpeg,.m4v,.3gp" hidden>
+    </div>
+
+    <div id="fileInfo" class="file-info" style="display: none;"></div>
+
+    <div class="compress-options">
+        <div class="form-group">
+            <label>Пресет сжатия</label>
+            <select id="compressPreset" class="select-preset" onchange="onPresetChange()">
+                <optgroup label="💬 Мессенджеры">
+                    <option value="discord_8mb">Discord Free — 8 МБ</option>
+                    <option value="discord_10mb">Discord Free (новый) — 10 МБ</option>
+                    <option value="discord_25mb">Discord Nitro Basic — 25 МБ</option>
+                    <option value="discord_50mb">Discord Nitro — 50 МБ</option>
+                    <option value="discord_100mb">Discord Nitro (Boost) — 100 МБ</option>
+                    <option value="discord_500mb">Discord Nitro (Server Boost) — 500 МБ</option>
+                    <option value="telegram">Telegram — 50 МБ</option>
+                    <option value="telegram_2gb">Telegram Premium — 2 ГБ</option>
+                    <option value="whatsapp">WhatsApp — 16 МБ</option>
+                    <option value="whatsapp_100mb">WhatsApp (новый) — 100 МБ</option>
+                    <option value="viber">Viber — 200 МБ</option>
+                    <option value="vk">ВКонтакте — 2 ГБ</option>
+                </optgroup>
+                <optgroup label="📱 Соцсети">
+                    <option value="instagram_reels">Instagram Reels — 100 МБ</option>
+                    <option value="instagram_story">Instagram Story — 30 МБ</option>
+                    <option value="tiktok">TikTok — 75 МБ</option>
+                    <option value="youtube_short">YouTube Shorts — 60 МБ</option>
+                    <option value="twitter">Twitter/X — 512 МБ</option>
+                </optgroup>
+                <optgroup label="⚙️ По качеству">
+                    <option value="ultralight">Минимальное сжатие (почти без потерь)</option>
+                    <option value="light">Лёгкое сжатие (хорошее качество)</option>
+                    <option value="medium" selected>Среднее сжатие (баланс)</option>
+                    <option value="heavy">Сильное сжатие (заметные потери)</option>
+                    <option value="ultra_compress">Ультра-сжатие (минимальный размер)</option>
+                    <option value="potato">🥔 Картофельное качество (мемы)</option>
+                </optgroup>
+                <optgroup label="🎮 Для геймеров">
+                    <option value="gaming_clip">Игровой клип (720p, хороший битрейт)</option>
+                    <option value="gaming_hq">Игровой HQ (1080p, высокий битрейт)</option>
+                    <option value="replay_small">Реплей для друзей (маленький файл)</option>
+                </optgroup>
+                <optgroup label="📐 Изменить разрешение">
+                    <option value="scale_4k">Масштаб → 4K (2160p)</option>
+                    <option value="scale_1080p">Масштаб → 1080p</option>
+                    <option value="scale_720p">Масштаб → 720p</option>
+                    <option value="scale_480p">Масштаб → 480p</option>
+                    <option value="scale_360p">Масштаб → 360p</option>
+                </optgroup>
+                <optgroup label="🎯 Свой размер">
+                    <option value="custom_size">Указать размер вручную (МБ)</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <div id="customSizeGroup" class="form-group" style="display: none;">
+            <label>Целевой размер (МБ)</label>
+            <input type="number" id="targetSize" class="input-main" placeholder="Например: 25" min="1" max="5000" step="0.1">
+            <p class="form-hint">Чем меньше размер — тем ниже качество. Рекомендуется не менее 1 МБ на минуту видео.</p>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group form-half">
+                <label>Выходной формат</label>
+                <select id="outputFormat" class="select-preset">
+                    <option value="mp4" selected>MP4 (универсальный)</option>
+                    <option value="mkv">MKV (все кодеки)</option>
+                    <option value="webm">WebM (для веба)</option>
+                    <option value="avi">AVI (старый)</option>
+                    <option value="mov">MOV (Apple)</option>
+                </select>
+            </div>
+            <div class="form-group form-half">
+                <label>Скорость кодирования</label>
+                <select id="encodeSpeed" class="select-preset">
+                    <option value="ultrafast">⚡ Ультрабыстро (большой файл)</option>
+                    <option value="fast">🏃 Быстро</option>
+                    <option value="medium" selected>⚖️ Баланс</option>
+                    <option value="slow">🐢 Медленно (меньший файл)</option>
+                    <option value="veryslow">🐌 Очень медленно (лучшее сжатие)</option>
+                </select>
+            </div>
+        </div>
+
+        <details class="advanced-options">
+            <summary>🔧 Продвинутые настройки</summary>
+            <div class="advanced-content">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="removeAudio" value="1">
+                    <span>🔇 Убрать звук</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="fastStart" value="1" checked>
+                    <span>⚡ Fast start (быстрая загрузка в браузере)</span>
+                </label>
+                <div class="form-group" style="margin-top: 10px;">
+                    <label>Максимальный FPS (0 = оставить как есть)</label>
+                    <input type="number" id="maxFps" class="input-main" value="0" min="0" max="120" step="1">
+                </div>
+            </div>
+        </details>
+
+        <button id="compressBtn" class="btn btn-primary btn-full" onclick="startCompress()" disabled>
+            🗜️ Сжать видео
+        </button>
+    </div>
+</div>
+
+<div id="tasksContainer" class="tasks-container"></div>
+
+<div class="card info-card">
+    <h3>💡 Советы</h3>
+    <ul class="tips-list">
+        <li>🎮 <strong>GeForce Experience / OBS</strong> — записи часто весят 300-500 МБ за минуту. Используй пресеты Discord/Telegram</li>
+        <li>📐 <strong>Масштабирование</strong> — уменьшение разрешения сильно снижает размер</li>
+        <li>🎯 <strong>Свой размер</strong> — идеально когда нужно уместить в конкретный лимит</li>
+        <li>🐢 <strong>Медленная скорость</strong> = файл будет меньше при том же качестве, но ждать дольше</li>
+        <li>🥔 <strong>Картофельное</strong> — для мемов и приколов, минимальный размер</li>
+        <li>🔇 <strong>Убрать звук</strong> — сильно уменьшает файл если звук не нужен</li>
+    </ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PAGE_TYPE = 'compressor';
+</script>
+{% endblock %}

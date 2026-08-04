@@ -1,0 +1,28 @@
+# База данных и локальные данные
+app.db
+*.db
+*.sqlite3
+downloads/*
+!downloads/.gitkeep
+
+# Python & кэш
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+
+# Конфигурация и секретные ключи (если будешь использовать .env)
+.env
+.flaskenv
+instance/
+
+# Настройки IDE и операционной системы
+.vscode/
+.idea/
+*.swp
+.DS_Store

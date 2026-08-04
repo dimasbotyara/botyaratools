@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Музыка — botyaratools{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🎵 Поиск музыки</h1>
+    <p class="page-desc">Найдите песню — получите топ 3 результата в MP3 с обложкой и метаданными</p>
+</div>
+
+<div class="card">
+    <div class="input-group">
+        <input type="text" id="musicQuery" placeholder="Название песни или исполнитель..."
+               class="input-main" autocomplete="off">
+        <button id="searchBtn" class="btn btn-primary" onclick="startMusicSearch()">
+            🔍 Найти
+        </button>
+    </div>
+</div>
+
+<div id="tasksContainer" class="tasks-container"></div>
+
+<!-- Кастомный плеер -->
+<div id="playerContainer" class="player-container" style="display: none;">
+    <div class="player-card">
+        <img id="playerThumb" class="player-thumb" src="" alt="">
+        <div class="player-body">
+            <div class="player-info">
+                <p id="playerTitle" class="player-title"></p>
+                <p id="playerArtist" class="player-artist"></p>
+            </div>
+
+            <!-- Прогресс -->
+            <div class="player-progress-row">
+                <span id="playerCurrentTime" class="player-time">0:00</span>
+                <div class="player-progress" id="playerProgress" onclick="seekPlayer(event)">
+                    <div class="player-progress-fill" id="playerProgressFill"></div>
+                    <div class="player-progress-handle" id="playerProgressHandle"></div>
+                </div>
+                <span id="playerDuration" class="player-time">0:00</span>
+            </div>
+
+            <!-- Управление -->
+            <div class="player-controls">
+                <div class="player-buttons">
+                    <button class="player-btn" id="playerPlayBtn" onclick="togglePlay()">▶️</button>
+                </div>
+                <div class="player-volume-row">
+                    <button class="player-btn player-btn-sm" id="playerMuteBtn" onclick="toggleMute()">🔊</button>
+                    <div class="player-volume" id="playerVolume" onclick="setVolume(event)">
+                        <div class="player-volume-fill" id="playerVolumeFill"></div>
+                        <div class="player-volume-handle" id="playerVolumeHandle"></div>
+                    </div>
+                    <span id="playerVolumePercent" class="player-volume-text">100%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Скрытый audio элемент -->
+    <audio id="audioPlayer"></audio>
+</div>
+
+<div id="tracksContainer" class="tracks-container"></div>
+
+<div class="card info-card">
+    <h3>ℹ️ Информация</h3>
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="info-label">Формат</span>
+            <span class="info-value">MP3 320kbps</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Метаданные</span>
+            <span class="info-value">Название, исполнитель, обложка</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Результаты</span>
+            <span class="info-value">Топ 3 из YouTube</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PAGE_TYPE = 'music';
+</script>
+{% endblock %}

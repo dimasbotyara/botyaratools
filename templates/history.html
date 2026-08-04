@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}История — botyaratools{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📋 История</h1>
+    <p class="page-desc">Все ваши задачи за всё время</p>
+</div>
+
+<div class="card">
+    <div class="history-filters">
+        <button class="filter-btn active" onclick="filterHistory('all', this)">Все</button>
+        <button class="filter-btn" onclick="filterHistory('video', this)">📹 Видео</button>
+        <button class="filter-btn" onclick="filterHistory('compress', this)">🗜️ Сжатие</button>
+        <button class="filter-btn" onclick="filterHistory('music', this)">🎵 Музыка</button>
+        <button class="filter-btn" onclick="filterHistory('tools', this)">🛠️ Инструменты</button>
+    </div>
+</div>
+
+<div id="historyContainer" class="history-container">
+    <div class="history-loading">Загрузка...</div>
+</div>
+
+<div id="historyEmpty" class="card" style="display: none; text-align: center;">
+    <p style="color: var(--text-muted); padding: 32px 0;">📭 История пока пуста</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PAGE_TYPE = 'history';
+document.addEventListener('DOMContentLoaded', () => loadHistory('all'));
+</script>
+{% endblock %}

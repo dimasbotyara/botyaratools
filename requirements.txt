@@ -1,0 +1,9 @@
+Flask
+Flask-Login
+Flask-SQLAlchemy
+Flask-WTF
+Flask-SocketIO
+eventlet
+yt-dlp
+Werkzeug
+mutagen

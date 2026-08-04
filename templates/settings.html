@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Настройки — botyaratools{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>⚙️ Настройки</h1>
+</div>
+
+<div class="card">
+    <h3>🎨 Тема оформления</h3>
+    <div class="theme-switcher">
+        <button class="theme-btn" data-theme="dark" onclick="setTheme('dark')">
+            <span class="theme-icon">🌙</span>
+            <span>Тёмная</span>
+        </button>
+        <button class="theme-btn" data-theme="light" onclick="setTheme('light')">
+            <span class="theme-icon">☀️</span>
+            <span>Светлая</span>
+        </button>
+    </div>
+</div>
+
+<div class="card">
+    <h3>👤 Профиль</h3>
+    <div id="profileInfo" class="profile-info">
+        <div class="profile-loading">Загрузка...</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>📊 Статистика</h3>
+    <div id="statsInfo" class="stats-grid">
+        <div class="stats-loading">Загрузка...</div>
+    </div>
+</div>
+
+<div class="card info-card">
+    <h3>📝 О сервисе</h3>
+    <p><strong>botyaratools</strong> — персональный медиа-сервис от димас ботяра 🔧</p>
+    <ul class="tips-list">
+        <li>📹 Скачивание видео с 1000+ сайтов</li>
+        <li>🗜️ Сжатие видео для мессенджеров</li>
+        <li>🎵 Поиск и скачивание музыки в MP3</li>
+        <li>🔒 Файлы автоматически удаляются через 10 минут</li>
+        <li>👨‍💻 Сделано для друзей с любовью</li>
+    </ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PAGE_TYPE = 'settings';
+document.addEventListener('DOMContentLoaded', loadSettings);
+</script>
+{% endblock %}
