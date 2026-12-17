@@ -23,7 +23,10 @@ class Config:
     #   2. Из браузера: 'firefox', 'chrome', 'chromium', 'edge', 'opera', 'brave', 'vivaldi', 'safari'
     #   3. None — без cookies
     YTDLP_COOKIES_FILE = None  # Например: os.path.join(BASE_DIR, 'cookies.txt')
-    YTDLP_COOKIES_FROM_BROWSER = 'firefox'  # Например: 'firefox' или 'chrome'
+    # По умолчанию куки не используются. Включайте явно, иначе на машинах без
+    # указанного браузера (сервер/CI/Docker) каждое скачивание будет падать с
+    # ошибкой "could not find <browser> cookie database".
+    YTDLP_COOKIES_FROM_BROWSER = None  # Например: 'firefox' или 'chrome'
 
     # Прокси (None = не использовать)
     # Формат: 'socks5://127.0.0.1:9050' или 'http://user:pass@proxy:8080'

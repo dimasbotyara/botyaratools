@@ -38,7 +38,7 @@ def video_info():
     if not url:
         return jsonify({'error': 'URL обязателен'}), 400
     if not url.startswith(('http://', 'https://')):
-        return jsonify({'error': 'URL должен начинаться с http://'}), 400
+        return jsonify({'error': 'URL должен начинаться с http:// или https://'}), 400
 
     try:
         opts = {**build_ytdlp_base_opts(), 'skip_download': True}
