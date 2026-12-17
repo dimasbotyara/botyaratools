@@ -78,6 +78,7 @@ def get_active_tasks():
     done_logs = DownloadLog.query.filter(
         DownloadLog.user_id == current_user.id,
         DownloadLog.status == 'done',
+        DownloadLog.file_path.isnot(None),
         DownloadLog.expires_at > datetime.utcnow()
     ).order_by(DownloadLog.created_at.desc()).all()
 

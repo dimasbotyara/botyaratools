@@ -592,8 +592,10 @@ def search_music_task(app, db, DownloadLog, socketio, user_id, task_id, log_id, 
             }, log_id)
 
             base_opts = build_ytdlp_base_opts()
-            search_opts = {**base_opts, 'default_search': 'ytsearch3'}
+            search_opts = {**base_opts}
 
+            # Префикс ytsearch3: в URL уже задаёт поиск; устаревшая опция
+            # default_search удалена в современных версиях yt-dlp и вызывает падение.
             with yt_dlp.YoutubeDL(search_opts) as ydl:
                 results = ydl.extract_info(f"ytsearch3:{query}", download=False)
 
