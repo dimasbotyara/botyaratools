@@ -1,15 +1,29 @@
 import os
 import platform
+import secrets
 import shutil
 import subprocess
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
+_SECRET_KEY = os.environ.get('SECRET_KEY')
+if not _SECRET_KEY:
+    # Встроенный ключ по умолчанию нельзя оставлять: его знает любой, кто
+    # видел исходники, и сессии можно подделывать. Генерируем случайный;
+    # он сбрасывается при перезапуске (всех выкинет из аккаунта), поэтому
+    # для продакшена обязательно задай SECRET_KEY через переменную окружения.
+    _SECRET_KEY = secrets.token_hex(32)
+    print('⚠️  SECRET_KEY не задан в окружении — сгенерирован временный. '
+          'Сессии сбросятся при перезапуске сервера.')
+
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'super-secret-birthday-key-2024!')
+    SECRET_KEY = _SECRET_KEY
     SQLALCHEMY_DATABASE_URI = 'sqlite:///' + os.path.join(BASE_DIR, 'app.db')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # SQLite под конкурентной нагрузкой фоновых задач часто ловит
+    # "database is locked" — ждём до 30 секунд, прежде чем падать.
+    SQLALCHEMY_ENGINE_OPTIONS = {'connect_args': {'timeout': 30}}
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024 * 1024
     MAX_VIDEO_DURATION = 10 * 3600
     MAX_VIDEO_SIZE = 5 * 1024 * 1024 * 1024
@@ -175,7 +189,7 @@ class Config:
             print(f"🍪 Cookies из браузера: {browser}")
             plat = Config.detect_platform()
             if plat == 'termux':
-                print(f"   ⚠️ Импорт из браузера может не работать в Termux")
+                print("   ⚠️ Импорт из браузера может не работать в Termux")
 
         else:
             print("🍪 Cookies: не настроены (некоторые видео могут быть недоступны)")

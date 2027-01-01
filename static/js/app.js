@@ -161,6 +161,10 @@ function updateGlobalToast(logId, data) {
         toast.dataset.logId = data.log_id;
     }
 
+    if (data.task_id) {
+        toast.dataset.taskId = data.task_id;
+    }
+
     const statusIcons = {
         'queued': '⏳',
         'info': '📋',
@@ -190,17 +194,19 @@ function updateGlobalToast(logId, data) {
         }
 
     } else if (['queued', 'downloading', 'processing', 'info'].includes(data.status) && logId) {
+        // Карточка задачи ищется по task_id, а не по log_id
+        const cancelTaskId = toast.dataset.taskId || logId;
         actionsHtml = `
             <div class="toast-actions">
-                <button class="toast-btn toast-btn-cancel" onclick="cancelTask(${logId}, '${logId}')">✕ Отмена</button>
+                <button class="toast-btn toast-btn-cancel" onclick="cancelTask(${logId}, '${cancelTaskId}')">✕ Отмена</button>
             </div>
         `;
     }
 
     let detailsHtml = '';
-    if (data.speed && data.speed !== '?') detailsHtml += `${data.speed} `;
-    if (data.eta && data.eta !== '?' && data.eta !== 'Неизвестно') detailsHtml += `· ETA ${data.eta} `;
-    if (data.downloaded && data.total) detailsHtml += `· ${data.downloaded}/${data.total}`;
+    if (data.speed && data.speed !== '?') detailsHtml += `${escapeHtml(data.speed)} `;
+    if (data.eta && data.eta !== '?' && data.eta !== 'Неизвестно') detailsHtml += `· ETA ${escapeHtml(data.eta)} `;
+    if (data.downloaded && data.total) detailsHtml += `· ${escapeHtml(data.downloaded)}/${escapeHtml(data.total)}`;
 
     toast.innerHTML = `
         <div class="toast-header">
@@ -403,11 +409,13 @@ function onDownloadPresetChange() {
     const isSubs = preset === 'subs_only';
     const isThumb = preset === 'thumbnail';
 
-    if (subsCheck) {
-        subsCheck.closest('.checkbox-label').style.display = (isAudio || isThumb) ? 'none' : '';
+    const subsLabel = subsCheck ? subsCheck.closest('.checkbox-label') : null;
+    if (subsLabel) {
+        subsLabel.style.display = (isAudio || isThumb) ? 'none' : '';
     }
-    if (thumbCheck) {
-        thumbCheck.closest('.checkbox-label').style.display = (isSubs) ? 'none' : '';
+    const thumbLabel = thumbCheck ? thumbCheck.closest('.checkbox-label') : null;
+    if (thumbLabel) {
+        thumbLabel.style.display = (isSubs) ? 'none' : '';
     }
 }
 
@@ -1096,7 +1104,11 @@ function buildTaskCardHTML(taskId, data) {
     html += '</div>';
 
     if (data.status === 'done' && data.download_url) {
-        html += `<div class="countdown" id="countdown-${taskId}">⏱️ Файл будет удалён через 10:00</div>`;
+        const exp = Number(data.expires_in);
+        const expText = Number.isFinite(exp) && exp > 0
+            ? `${Math.floor(exp / 60)}:${String(Math.floor(exp % 60)).padStart(2, '0')}`
+            : 'скоро';
+        html += `<div class="countdown" id="countdown-${taskId}">⏱️ Файл будет удалён через ${expText}</div>`;
     }
 
     return html;

@@ -8,6 +8,28 @@ from datetime import datetime
 
 download_bp = Blueprint('download', __name__, url_prefix='/api/download')
 
+ALLOWED_PRESETS = {
+    'best', '4k', '2k', '1080p', '720p', '480p', '360p', '240p', '144p', 'worst',
+    'mobile_save', 'mobile_hd', 'tv_4k',
+    'audio_best', 'audio_mp3_320', 'audio_mp3_192', 'audio_mp3_128',
+    'audio_wav', 'audio_flac', 'audio_opus',
+    'thumbnail', 'subs_only',
+}
+
+
+def _as_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ('1', 'true', 'yes'):
+            return True
+        if lowered in ('0', 'false', 'no', ''):
+            return False
+    if value is None:
+        return default
+    return bool(value)
+
 _app = None
 _socketio = None
 
@@ -27,10 +49,14 @@ def start_download():
     if not data:
         return jsonify({'error': 'Нет данных'}), 400
 
-    url = data.get('url', '').strip()
-    preset = data.get('preset', 'best')
-    embed_subs = data.get('embed_subs', False)
-    embed_thumb = data.get('embed_thumb', True)
+    # Клиент может прислать не строки (числа/списки) — приводим к строке,
+    # иначе .strip() падает с AttributeError и отдает 500 вместо 400
+    url = str(data.get('url') or '').strip()
+    preset = str(data.get('preset') or 'best')
+    if preset not in ALLOWED_PRESETS:
+        preset = 'best'
+    embed_subs = _as_bool(data.get('embed_subs', False))
+    embed_thumb = _as_bool(data.get('embed_thumb', True), default=True)
 
     if not url:
         return jsonify({'error': 'URL обязателен'}), 400

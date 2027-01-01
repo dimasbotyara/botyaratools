@@ -16,6 +16,18 @@ _socketio = None
 ALLOWED_INPUT = {'mp4', 'avi', 'mkv', 'mov', 'wmv', 'flv', 'webm', 'mpeg', 'mpg', 'm4v', '3gp'}
 ALLOWED_OUTPUT = {'mp4', 'mkv', 'webm', 'avi', 'mov'}
 
+# Пресеты из tasks._build_compress_command + custom_size
+ALLOWED_PRESETS = {
+    'discord_8mb', 'discord_10mb', 'discord_25mb', 'discord_50mb',
+    'discord_100mb', 'discord_500mb', 'telegram', 'telegram_2gb',
+    'whatsapp', 'whatsapp_100mb', 'viber', 'vk',
+    'instagram_reels', 'instagram_story', 'tiktok', 'youtube_short', 'twitter',
+    'ultralight', 'light', 'medium', 'heavy', 'ultra_compress', 'potato',
+    'gaming_clip', 'gaming_hq', 'replay_small',
+    'scale_4k', 'scale_1080p', 'scale_720p', 'scale_480p', 'scale_360p',
+    'custom_size',
+}
+
 
 def init_compress_bp(app, socketio):
     global _app, _socketio
@@ -34,11 +46,40 @@ def start_compress():
     file = request.files['file']
     preset = request.form.get('preset', 'medium')
     target_size = request.form.get('target_size', None)
-    output_format = request.form.get('format', 'mp4')
+    output_format = request.form.get('format', 'mp4').lower()
     encode_speed = request.form.get('encode_speed', 'medium')
     remove_audio = request.form.get('remove_audio', '0') == '1'
     fast_start = request.form.get('fast_start', '1') == '1'
-    max_fps = int(request.form.get('max_fps', '0') or '0')
+
+    if preset not in ALLOWED_PRESETS:
+        preset = 'medium'
+
+    # int('abc') раньше падал с ValueError и отдавал 500
+    try:
+        max_fps = int(float(request.form.get('max_fps', '0') or '0'))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'max_fps должен быть числом'}), 400
+
+    # Целевой размер для custom_size валидируем сразу: нечисло/неположительное
+    # значение раньше тихо превращалось в пресет medium
+    target_mb = None
+    if preset == 'custom_size':
+        if not target_size:
+            return jsonify({'error': 'Укажите целевой размер'}), 400
+        try:
+            target_mb = float(target_size)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Целевой размер должен быть числом'}), 400
+        if target_mb <= 0 or target_mb > 5000:
+            return jsonify({'error': 'Целевой размер должен быть от 0 до 5000 МБ'}), 400
+    elif target_size:
+        # Как и раньше: явно переданный target_size включает режим размера
+        try:
+            parsed = float(target_size)
+            if 0 < parsed <= 5000:
+                target_mb = parsed
+        except (ValueError, TypeError):
+            target_mb = None
 
     if not file or not file.filename:
         return jsonify({'error': 'Пустое имя файла'}), 400
@@ -84,10 +125,6 @@ def start_compress():
         os.remove(input_path)
         return jsonify({'error': 'Файл пустой'}), 400
 
-    if preset == 'custom_size' and not target_size:
-        os.remove(input_path)
-        return jsonify({'error': 'Укажите целевой размер'}), 400
-
     log = DownloadLog(
         user_id=current_user.id,
         task_type='compress',
@@ -98,15 +135,6 @@ def start_compress():
     )
     db.session.add(log)
     db.session.commit()
-
-    target_mb = None
-    if target_size:
-        try:
-            target_mb = float(target_size)
-            if target_mb <= 0 or target_mb > 5000:
-                target_mb = None
-        except (ValueError, TypeError):
-            target_mb = None
 
     thread = threading.Thread(
         target=compress_video_task,

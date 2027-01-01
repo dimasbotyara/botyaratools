@@ -176,6 +176,8 @@ No JS framework, no npm, no bundler. Just Flask + vanilla JS.
 
 Most settings live in `config.py` or in-app via **Settings**:
 
+- **SECRET_KEY** — set the `SECRET_KEY` environment variable in production. If it's unset, a random key is generated at startup and all sessions are invalidated on restart.
+
 - **Download path** — where files are saved (`downloads/` by default)
 - **Max file size** — cap for downloads
 - **Concurrent tasks** — how many downloads/compressions can run at once

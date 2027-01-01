@@ -17,6 +17,7 @@ _socketio = None
 ALLOWED_VIDEO = {'mp4', 'avi', 'mkv', 'mov', 'wmv', 'flv', 'webm', 'mpeg', 'mpg', 'm4v', '3gp'}
 ALLOWED_AUDIO = {'mp3', 'wav', 'flac', 'ogg', 'aac', 'm4a', 'wma', 'opus', 'webm'}
 ALLOWED_AUDIO_OUT = {'mp3', 'flac', 'wav', 'aac', 'opus', 'ogg'}
+ALLOWED_BITRATES = {'64', '96', '128', '192', '256', '320'}
 
 
 def init_tools_bp(app, socketio):
@@ -34,14 +35,14 @@ def video_info():
     if not data:
         return jsonify({'error': 'Нет данных'}), 400
 
-    url = data.get('url', '').strip()
+    url = str(data.get('url') or '').strip()
     if not url:
         return jsonify({'error': 'URL обязателен'}), 400
     if not url.startswith(('http://', 'https://')):
         return jsonify({'error': 'URL должен начинаться с http:// или https://'}), 400
 
     try:
-        opts = {**build_ytdlp_base_opts(), 'skip_download': True}
+        opts = {**build_ytdlp_base_opts(), 'skip_download': True, 'socket_timeout': 30}
 
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -89,10 +90,16 @@ def trim_video():
     if not data:
         return jsonify({'error': 'Нет данных'}), 400
 
-    url = data.get('url', '').strip()
-    start_time = data.get('start', '').strip()
-    end_time = data.get('end', '').strip()
-    preset = data.get('preset', '1080p')
+    # Значения могут прийти числами (start=80) — str() обязателен,
+    # иначе .strip() падает; при этом 0 нельзя превращать в '' через `or`
+    url = str(data.get('url') or '').strip()
+    start_raw = data.get('start')
+    end_raw = data.get('end')
+    start_time = '' if start_raw is None else str(start_raw).strip()
+    end_time = '' if end_raw is None else str(end_raw).strip()
+    preset = str(data.get('preset') or '1080p')
+    if preset not in ('best', '1080p', '720p', '480p'):
+        preset = '1080p'
 
     if not url:
         return jsonify({'error': 'URL обязателен'}), 400
@@ -143,6 +150,9 @@ def extract_audio():
     file = request.files['file']
     audio_format = request.form.get('format', 'mp3')
     quality = request.form.get('quality', '320')
+    # Произвольное значение уходило прямо в ffmpeg -b:a {quality}k
+    if quality not in ALLOWED_BITRATES:
+        quality = '320'
 
     if not file or not file.filename:
         return jsonify({'error': 'Пустой файл'}), 400
@@ -203,6 +213,8 @@ def convert_audio():
     file = request.files['file']
     output_format = request.form.get('format', 'mp3')
     bitrate = request.form.get('bitrate', '192')
+    if bitrate not in ALLOWED_BITRATES:
+        bitrate = '192'
 
     if not file or not file.filename:
         return jsonify({'error': 'Пустой файл'}), 400
@@ -226,6 +238,10 @@ def convert_audio():
     if file_size == 0:
         os.remove(input_path)
         return jsonify({'error': 'Файл пустой'}), 400
+    # Лимит размера, как в extract-audio: раньше конвертер принимал до 5 ГБ из MAX_CONTENT_LENGTH
+    if file_size > Config.MAX_VIDEO_SIZE:
+        os.remove(input_path)
+        return jsonify({'error': 'Файл слишком большой'}), 400
 
     log = DownloadLog(
         user_id=current_user.id,
@@ -253,7 +269,9 @@ def convert_audio():
 @login_required
 def tools_file(log_id):
     log = db.session.get(DownloadLog, log_id)
-    if not log or log.user_id != current_user.id:
+    if not log:
+        abort(404)
+    if log.user_id != current_user.id:
         abort(403)
     if log.status != 'done' or not log.file_path or not os.path.exists(log.file_path):
         abort(404)
@@ -310,7 +328,7 @@ def _parse_time_input(time_str):
         return float(time_str)
     except ValueError:
         pass
-    match = re.match(r'^(?:(\d+):)?(\d{1,2}):(\d{2})$', time_str)
+    match = re.match(r'^(?:(\d+):)?(\d{1,2}):(\d{1,2})$', time_str)
     if match:
         return int(match.group(1) or 0) * 3600 + int(match.group(2)) * 60 + int(match.group(3))
     return None

@@ -30,11 +30,30 @@ def cleanup_expired_files(app, db, DownloadLog):
                     if expired:
                         db.session.commit()
 
+                    # Сирот убираем, только если нет активных задач: входной
+                    # файл долгого сжатия/конвертации может лежать без
+                    # изменений >15 минут, и уборка его удалит прямо во
+                    # время работы задачи.
+                    has_active = DownloadLog.query.filter(
+                        DownloadLog.status.in_(['queued', 'downloading', 'processing'])
+                    ).first() is not None
+                    if has_active:
+                        continue
+
+                    referenced = {
+                        log.file_path
+                        for log in DownloadLog.query.filter(
+                            DownloadLog.file_path.isnot(None)
+                        ).all()
+                    }
+
                     from config import Config
                     download_dir = Config.DOWNLOAD_FOLDER
                     if os.path.exists(download_dir):
                         for fname in os.listdir(download_dir):
                             fpath = os.path.join(download_dir, fname)
+                            if fpath in referenced:
+                                continue
                             if os.path.isfile(fpath):
                                 try:
                                     age = time.time() - os.path.getmtime(fpath)
@@ -45,6 +64,10 @@ def cleanup_expired_files(app, db, DownloadLog):
                                     pass
             except Exception as e:
                 print(f"⚠️ Cleanup error: {e}")
+                try:
+                    db.session.rollback()
+                except Exception:
+                    pass
 
     thread = threading.Thread(target=run, daemon=True)
     thread.start()

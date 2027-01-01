@@ -45,9 +45,11 @@ def make_storage_filename(task_id, title, ext, prefix=None):
 
 
 def get_file_size_str(size_bytes):
-    if size_bytes is None or size_bytes == 0:
+    try:
+        size_bytes = float(size_bytes)
+    except (TypeError, ValueError):
         return 'Неизвестно'
-    if isinstance(size_bytes, float) and size_bytes < 0:
+    if size_bytes <= 0:
         return 'Неизвестно'
     for unit in ['Б', 'КБ', 'МБ', 'ГБ']:
         if abs(size_bytes) < 1024:
@@ -105,7 +107,6 @@ def get_video_duration_ffprobe(filepath):
 
 def build_ytdlp_base_opts():
     from config import Config
-    import os
 
     opts = {
         'quiet': True,
