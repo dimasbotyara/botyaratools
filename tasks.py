@@ -1,15 +1,13 @@
 import os
 import re
-import threading
-import time
 import traceback
 import yt_dlp
 import subprocess
 from datetime import datetime, timedelta
 from config import Config
 from utils import (
-    safe_filename, generate_task_id, get_file_size_str,
-    get_duration_str, get_ffmpeg_path, get_ffprobe_path,
+    safe_filename, get_file_size_str,
+    get_duration_str, get_ffmpeg_path,
     get_video_duration_ffprobe, build_ytdlp_base_opts
 )
 
@@ -72,6 +70,9 @@ def download_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id
             if not info:
                 raise ValueError('Не удалось получить информацию о видео')
 
+            if info.get('_type') in ('playlist', 'multi_video'):
+                raise ValueError('Плейлисты пока не поддерживаются — вставьте ссылку на одно видео')
+
             if is_cancelled(log_id):
                 raise InterruptedError('Отменено')
 
@@ -105,14 +106,9 @@ def download_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id
 
             format_spec, postprocessors, extra_opts = _get_download_config(preset)
 
-            size_error = {'raised': False}
-
             def progress_hook(d):
                 if is_cancelled(log_id):
                     raise InterruptedError('Отменено')
-
-                if size_error['raised']:
-                    return
 
                 if d['status'] == 'downloading':
                     total = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
@@ -120,9 +116,11 @@ def download_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id
                     speed = d.get('speed')
                     eta = d.get('eta')
 
-                    if total and total > Config.MAX_VIDEO_SIZE:
-                        size_error['raised'] = True
-                        return
+                    # Раньше тут только ставился флаг, а скачивание шло до
+                    # конца и файл >5 ГБ успевал забивать диск. Прерываем
+                    # по фактически скачанным байтам (оценка total врёт).
+                    if downloaded and downloaded > Config.MAX_VIDEO_SIZE:
+                        raise ValueError('Файл слишком большой (больше 5 ГБ)')
 
                     percent = (downloaded / total * 100) if total and total > 0 else 0
                     scaled_percent = 5 + (percent * 0.85)
@@ -174,15 +172,14 @@ def download_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id
                 ydl_opts['writethumbnail'] = True
 
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([url])
+                ret = ydl.download([url])
+
+            if ret:
+                raise RuntimeError('yt-dlp завершился с ошибкой')
 
             if is_cancelled(log_id):
                 _cleanup_task_files(task_id)
                 raise InterruptedError('Отменено')
-
-            if size_error['raised']:
-                _cleanup_task_files(task_id)
-                raise ValueError('Файл слишком большой (больше 5 ГБ)')
 
             downloaded_file = _find_downloaded_file(task_id)
             if not downloaded_file:
@@ -365,6 +362,7 @@ def compress_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id
 
                 if is_cancelled(log_id):
                     process.kill()
+                    process.wait()
                     raise InterruptedError('Отменено')
 
                 time_match = _parse_ffmpeg_time(line)
@@ -459,7 +457,8 @@ def _build_compress_command(input_path, output_path, preset, target_size_mb,
 
     if target_size_mb and target_size_mb > 0:
         return _build_target_size_cmd(base, output_path, target_size_mb,
-                                       duration, encode_speed, remove_audio, fast_start, max_fps)
+                                       duration, encode_speed, remove_audio, fast_start, max_fps,
+                                       output_format=output_format)
 
     preset_configs = {
         'discord_8mb': {'target_mb': 8},
@@ -501,11 +500,19 @@ def _build_compress_command(input_path, output_path, preset, target_size_mb,
         return _build_target_size_cmd(
             base, output_path, config['target_mb'],
             duration, encode_speed, remove_audio, fast_start, max_fps,
-            scale=config.get('scale')
+            scale=config.get('scale'), output_format=output_format
         )
 
-    cmd = base + ['-c:v', 'libx264', '-crf', config['crf'],
-                  '-preset', config.get('preset_x264', encode_speed)]
+    video_codec, audio_codec = _container_codecs(output_format)
+    speed = config.get('preset_x264', encode_speed)
+
+    if video_codec == 'libvpx-vp9':
+        # libvpx не понимает x264-пресеты; CRF без -b:v 0 не работает
+        cmd = base + ['-c:v', video_codec, '-crf', config['crf'], '-b:v', '0',
+                      '-cpu-used', str(_vp9_cpu_used(speed))]
+    else:
+        cmd = base + ['-c:v', video_codec, '-crf', config['crf'],
+                      '-preset', speed]
 
     vf_filters = []
     if 'scale' in config:
@@ -519,17 +526,38 @@ def _build_compress_command(input_path, output_path, preset, target_size_mb,
         cmd += ['-an']
     else:
         audio_br = config.get('audio_br', '128k')
-        cmd += ['-c:a', 'aac', '-b:a', audio_br]
+        cmd += ['-c:a', audio_codec, '-b:a', audio_br]
 
-    if fast_start:
+    if fast_start and output_format in ('mp4', 'mov'):
         cmd += ['-movflags', '+faststart']
 
     cmd.append(output_path)
     return cmd
 
 
+def _container_codecs(output_format):
+    """Кодеки обязаны совпадать с контейнером: WebM принимает только
+    VP8/VP9/AV1 + Vorbis/Opus (libx264/aac там падает), AVI не дружит с AAC."""
+    if output_format == 'webm':
+        return 'libvpx-vp9', 'libopus'
+    if output_format == 'avi':
+        return 'libx264', 'libmp3lame'
+    return 'libx264', 'aac'
+
+
+_VP9_CPU_USED = {
+    'ultrafast': 8, 'superfast': 7, 'veryfast': 6, 'faster': 5,
+    'fast': 4, 'medium': 3, 'slow': 2, 'slower': 1, 'veryslow': 0,
+}
+
+
+def _vp9_cpu_used(encode_speed):
+    return _VP9_CPU_USED.get(encode_speed, 3)
+
+
 def _build_target_size_cmd(base, output_path, target_mb, duration,
-                            encode_speed, remove_audio, fast_start, max_fps, scale=None):
+                            encode_speed, remove_audio, fast_start, max_fps, scale=None,
+                            output_format='mp4'):
     target_bits = target_mb * 8 * 1024 * 1024
 
     if remove_audio:
@@ -540,13 +568,18 @@ def _build_target_size_cmd(base, output_path, target_mb, duration,
     video_bitrate = int((target_bits / max(duration, 1)) - audio_bitrate)
     video_bitrate = max(video_bitrate, 50000)
 
+    video_codec, audio_codec = _container_codecs(output_format)
+
     cmd = base + [
-        '-c:v', 'libx264',
+        '-c:v', video_codec,
         '-b:v', str(video_bitrate),
         '-maxrate', str(int(video_bitrate * 1.5)),
         '-bufsize', str(int(video_bitrate * 2)),
-        '-preset', encode_speed,
     ]
+    if video_codec == 'libvpx-vp9':
+        cmd += ['-cpu-used', str(_vp9_cpu_used(encode_speed))]
+    else:
+        cmd += ['-preset', encode_speed]
 
     vf_filters = []
     if scale:
@@ -560,9 +593,9 @@ def _build_target_size_cmd(base, output_path, target_mb, duration,
         cmd += ['-an']
     else:
         abr = '96k' if target_mb < 50 else '128k'
-        cmd += ['-c:a', 'aac', '-b:a', abr]
+        cmd += ['-c:a', audio_codec, '-b:a', abr]
 
-    if fast_start:
+    if fast_start and output_format in ('mp4', 'mov'):
         cmd += ['-movflags', '+faststart']
 
     cmd.append(output_path)
@@ -619,7 +652,11 @@ def search_music_task(app, db, DownloadLog, socketio, user_id, task_id, log_id, 
 
                 track_task_id = f"{task_id}_t{i}"
                 video_id = entry.get('id', '')
-                track_url = entry.get('url') or entry.get('webpage_url') or f"https://youtube.com/watch?v={video_id}"
+                # У поисковых записей 'url' может быть голым video_id —
+                # yt-dlp такой "URL" не откроет. Нужен полный webpage_url.
+                track_url = entry.get('webpage_url') or entry.get('url') or ''
+                if not str(track_url).startswith(('http://', 'https://')):
+                    track_url = f"https://www.youtube.com/watch?v={video_id}" if video_id else track_url
                 track_title = entry.get('title', 'Неизвестно') or 'Неизвестно'
 
                 emit_progress(socketio, user_id, task_id, {
@@ -651,9 +688,11 @@ def search_music_task(app, db, DownloadLog, socketio, user_id, task_id, log_id, 
                         track_info = ydl.extract_info(track_url, download=True)
                 except Exception as e:
                     print(f"⚠️ Не удалось скачать трек {i + 1}: {e}")
+                    _cleanup_task_files(track_task_id)
                     continue
 
                 if not track_info:
+                    _cleanup_task_files(track_task_id)
                     continue
 
                 mp3_file = None
@@ -667,6 +706,7 @@ def search_music_task(app, db, DownloadLog, socketio, user_id, task_id, log_id, 
                             thumb_file = fpath
 
                 if not mp3_file:
+                    _cleanup_task_files(track_task_id)
                     continue
 
                 try:
@@ -703,6 +743,11 @@ def search_music_task(app, db, DownloadLog, socketio, user_id, task_id, log_id, 
                     'thumbnail': track_info.get('thumbnail', ''),
                     'log_id': track_log.id
                 })
+
+            # Отмена во время скачивания последнего трека не должна
+            # превращаться в 'done' и затирать статус 'error' из /api/cancel
+            if is_cancelled(log_id):
+                raise InterruptedError('Отменено')
 
             if not tracks:
                 raise ValueError('Не удалось скачать ни одного трека')
@@ -771,6 +816,11 @@ def trim_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
             with yt_dlp.YoutubeDL(info_opts) as ydl:
                 info = ydl.extract_info(url, download=False)
 
+            if not info:
+                raise ValueError('Не удалось получить информацию о видео')
+            if info.get('_type') in ('playlist', 'multi_video'):
+                raise ValueError('Плейлисты пока не поддерживаются — вставьте ссылку на одно видео')
+
             title = info.get('title', 'video') or 'video'
             thumbnail = info.get('thumbnail', '')
 
@@ -807,6 +857,8 @@ def trim_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
                 if d['status'] == 'downloading':
                     total = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
                     downloaded = d.get('downloaded_bytes', 0)
+                    if downloaded and downloaded > Config.MAX_VIDEO_SIZE:
+                        raise ValueError('Файл слишком большой (больше 5 ГБ)')
                     percent = (downloaded / total * 100) if total > 0 else 0
                     scaled = 15 + (percent * 0.7)
                     emit_progress(socketio, user_id, task_id, {
@@ -828,7 +880,10 @@ def trim_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
             ydl_opts['progress_hooks'] = [progress_hook]
 
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([url])
+                ret = ydl.download([url])
+
+            if ret:
+                raise RuntimeError('yt-dlp завершился с ошибкой')
 
             if is_cancelled(log_id):
                 _cleanup_task_files(task_id)
@@ -839,6 +894,9 @@ def trim_video_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
                 raise FileNotFoundError('Файл не найден')
 
             file_size = os.path.getsize(downloaded_file)
+            if file_size > Config.MAX_VIDEO_SIZE:
+                os.remove(downloaded_file)
+                raise ValueError(f'Файл слишком большой: {get_file_size_str(file_size)}')
 
             log.status = 'done'
             log.file_path = downloaded_file
@@ -942,6 +1000,7 @@ def extract_audio_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
                     break
                 if is_cancelled(log_id):
                     process.kill()
+                    process.wait()
                     raise InterruptedError('Отменено')
                 t = _parse_ffmpeg_time(line)
                 if t is not None and duration > 0:
@@ -959,7 +1018,7 @@ def extract_audio_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
                 raise InterruptedError('Отменено')
 
             if process.returncode != 0:
-                raise RuntimeError('ffmpeg ошибка')
+                raise RuntimeError(f'ffmpeg ошибка (код {process.returncode})')
 
             if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
                 raise RuntimeError('Выходной файл пустой')
@@ -1077,6 +1136,7 @@ def convert_audio_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
                     break
                 if is_cancelled(log_id):
                     process.kill()
+                    process.wait()
                     raise InterruptedError('Отменено')
                 t = _parse_ffmpeg_time(line)
                 if t is not None and duration > 0:
@@ -1094,7 +1154,7 @@ def convert_audio_task(app, db, DownloadLog, socketio, user_id, task_id, log_id,
                 raise InterruptedError('Отменено')
 
             if process.returncode != 0:
-                raise RuntimeError('ffmpeg ошибка')
+                raise RuntimeError(f'ffmpeg ошибка (код {process.returncode})')
 
             if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
                 raise RuntimeError('Выходной файл пустой')

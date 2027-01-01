@@ -96,18 +96,8 @@
 
 {% block scripts %}
 <script>
+// onDownloadPresetChange живёт в static/js/app.js — третья копия здесь
+// перебивала его и ломала скрытие чекбоксов для thumbnail/subs_only
 const PAGE_TYPE = 'downloader';
-
-function onDownloadPresetChange() {
-    const preset = document.getElementById('videoPreset').value;
-    const subsCheck = document.getElementById('embedSubs');
-    const thumbCheck = document.getElementById('embedThumb');
-    
-    // Для аудио пресетов скрываем субтитры
-    const isAudio = preset.startsWith('audio_');
-    if (subsCheck) {
-        subsCheck.closest('.checkbox-label').style.display = isAudio ? 'none' : '';
-    }
-}
 </script>
 {% endblock %}

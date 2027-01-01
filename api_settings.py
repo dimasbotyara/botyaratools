@@ -12,7 +12,7 @@ def set_theme():
     if not data:
         return jsonify({'error': 'Нет данных'}), 400
 
-    theme = data.get('theme', 'dark')
+    theme = str(data.get('theme') or 'dark')
     if theme not in ('dark', 'light'):
         return jsonify({'error': 'Тема должна быть dark или light'}), 400
 

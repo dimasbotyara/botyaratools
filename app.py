@@ -1,5 +1,6 @@
 import os
-from flask import Flask, render_template, redirect, url_for, jsonify
+from flask import Flask, render_template, redirect, url_for, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 from flask_login import LoginManager, login_required, current_user
 from flask_socketio import SocketIO, join_room
 from config import Config
@@ -29,7 +30,19 @@ login_manager.login_message_category = 'info'
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    try:
+        return db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        # Подделанная/битая строка _user_id в куке — просто не авторизуем
+        return None
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_too_large(error):
+    # Превышен MAX_CONTENT_LENGTH — фронтенд ждёт JSON, а не HTML-страницу 413
+    if request.path.startswith('/api/'):
+        return jsonify({'error': 'Файл слишком большой (макс. 5 ГБ)'}), 413
+    return error
 
 
 app.register_blueprint(auth_bp)
@@ -84,12 +97,15 @@ def get_active_tasks():
 
     tasks = []
 
+    # Фоновые потоки параллельно меняют task_progress — снимаем снимок,
+    # иначе итерация может упасть с "dictionary changed size during iteration"
+    progress_by_log = {}
+    for tid, p in list(task_progress.items()):
+        if isinstance(p, dict) and p.get('_log_id') is not None:
+            progress_by_log[p['_log_id']] = p
+
     for log in active_logs:
-        progress = None
-        for tid, p in task_progress.items():
-            if p.get('_log_id') == log.id:
-                progress = p
-                break
+        progress = progress_by_log.get(log.id)
 
         tasks.append({
             'log_id': log.id,

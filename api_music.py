@@ -27,7 +27,8 @@ def search_music():
     if not data:
         return jsonify({'error': 'Нет данных'}), 400
 
-    query = data.get('query', '').strip()
+    # Не-строковый query (число) раньше ронял .strip() с 500
+    query = str(data.get('query') or '').strip()
 
     if not query:
         return jsonify({'error': 'Введите запрос'}), 400

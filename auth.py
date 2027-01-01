@@ -2,6 +2,7 @@ from urllib.parse import urljoin, urlparse
 
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
+from sqlalchemy.exc import IntegrityError
 from models import db, User
 
 auth_bp = Blueprint('auth', __name__)
@@ -49,7 +50,13 @@ def register():
         user = User(username=username)
         user.set_password(password)
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # Гонка при регистрации: ник успел занять другой запрос
+            db.session.rollback()
+            flash('Этот ник уже занят!', 'error')
+            return render_template('register.html')
 
         login_user(user, remember=True)
         flash(f'Добро пожаловать, {username}! 🎉', 'success')
